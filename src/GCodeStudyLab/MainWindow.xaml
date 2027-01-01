@@ -1,0 +1,370 @@
+<Window x:Class="GCodeStudyLab.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:GCodeStudyLab.Controls"
+        Title="G-Code Study Lab"
+        Width="1280" Height="800"
+        MinWidth="920" MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        Background="#F8FAFC"
+        FontFamily="Segoe UI"
+        Foreground="#0F172A">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- TOP TOOLBAR -->
+        <Border Grid.Row="0" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="14,0">
+            <DockPanel LastChildFill="False" VerticalAlignment="Center">
+                <!-- App Title -->
+                <TextBlock Text="G-Code Study Lab" FontSize="15" FontWeight="SemiBold"
+                           Foreground="#0F172A" VerticalAlignment="Center" Margin="0,0,18,0"/>
+
+                <!-- Lesson selector -->
+                <TextBlock Text="Lesson:" FontSize="12.5" Foreground="#475569"
+                           VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <ComboBox x:Name="LessonCombo" Width="215" Height="28" FontSize="12.5"
+                          VerticalContentAlignment="Center" Margin="0,0,12,0"
+                          SelectionChanged="LessonCombo_SelectionChanged"/>
+
+                <!-- File actions -->
+                <Button Content="Open" Style="{StaticResource ToolbarButton}" Height="28" Click="OpenButton_Click"/>
+                <Button Content="Save" Style="{StaticResource ToolbarButton}" Height="28" Click="SaveButton_Click"/>
+                <Button Content="Clear" Style="{StaticResource ToolbarButton}" Height="28" Click="ClearButton_Click"/>
+
+                <Rectangle Width="1" Height="22" Fill="#CBD5E1" Margin="8,0,14,0" VerticalAlignment="Center"/>
+
+                <!-- Playback controls -->
+                <Button x:Name="PrevButton" Content="Prev" Style="{StaticResource ToolbarButton}" Height="28"
+                        ToolTip="Previous line (Alt+Up)" Click="PrevButton_Click"/>
+                <Button x:Name="PlayPauseButton" Content="Play" Style="{StaticResource PrimaryButton}" Height="28" MinWidth="72"
+                        ToolTip="Animate toolpath line by line" Click="PlayPauseButton_Click"/>
+                <Button x:Name="NextButton" Content="Next" Style="{StaticResource ToolbarButton}" Height="28"
+                        ToolTip="Next line (Alt+Down)" Click="NextButton_Click"/>
+
+                <ComboBox x:Name="SpeedCombo" Width="62" Height="28" FontSize="12"
+                          VerticalContentAlignment="Center" Margin="2,0,0,0"
+                          ToolTip="Animation speed" SelectionChanged="SpeedCombo_SelectionChanged">
+                    <ComboBoxItem Content="0.5x" Tag="0.5"/>
+                    <ComboBoxItem Content="1x" Tag="1.0" IsSelected="True"/>
+                    <ComboBoxItem Content="2x" Tag="2.0"/>
+                </ComboBox>
+
+                <!-- Right side view actions -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <CheckBox x:Name="AutoFitCheck" Content="Auto-fit" IsChecked="True"
+                              VerticalAlignment="Center" FontSize="12" Foreground="#475569" Margin="0,0,12,0"
+                              ToolTip="Automatically zoom graph to fit your drawing as you type"/>
+                    <Button Content="Fit View" Style="{StaticResource ToolbarButton}" Height="28" Margin="0"
+                            Click="FitViewButton_Click"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- MAIN WORKSPACE -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="38*" MinWidth="290"/>
+                <ColumnDefinition Width="5"/>
+                <ColumnDefinition Width="62*" MinWidth="420"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT PANE: LIVE G-CODE EDITOR -->
+            <Border Grid.Column="0" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="0,0,1,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="34"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Editor Header -->
+                    <Border Grid.Row="0" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="12,0">
+                        <DockPanel VerticalAlignment="Center">
+                            <TextBlock Text="G-Code Editor" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="#334155" VerticalAlignment="Center"/>
+                            <TextBlock Text="Live — updates as you type" FontSize="11.5"
+                                       Foreground="#64748B" VerticalAlignment="Center"
+                                       HorizontalAlignment="Right"/>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Gutter + TextBox -->
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="50"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <controls:EditorGutter x:Name="Gutter" Grid.Column="0"/>
+
+                        <TextBox x:Name="CodeEditor" Grid.Column="1"
+                                 FontFamily="Cascadia Mono, Consolas, Courier New"
+                                 FontSize="13.5"
+                                 Foreground="#0F172A"
+                                 Background="#FFFFFF"
+                                 BorderThickness="0"
+                                 Padding="10,8,10,8"
+                                 AcceptsReturn="True"
+                                 AcceptsTab="False"
+                                 TextWrapping="NoWrap"
+                                 VerticalScrollBarVisibility="Auto"
+                                 HorizontalScrollBarVisibility="Auto"
+                                 TextChanged="CodeEditor_TextChanged"
+                                 SelectionChanged="CodeEditor_SelectionChanged"
+                                 PreviewKeyDown="CodeEditor_PreviewKeyDown"/>
+                    </Grid>
+
+                    <!-- Quick Insert Bar -->
+                    <Border Grid.Row="2" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="8,6">
+                        <WrapPanel VerticalAlignment="Center">
+                            <TextBlock Text="Insert:" FontSize="11" Foreground="#64748B"
+                                       VerticalAlignment="Center" Margin="2,0,6,0"/>
+                            <Button Content="G00" Style="{StaticResource ChipButton}" Tag="G00 X30 Y20"
+                                    ToolTip="Rapid move without cutting" Click="QuickInsert_Click"/>
+                            <Button Content="G01" Style="{StaticResource ChipButton}" Tag="G01 X50 Y20 F300"
+                                    ToolTip="Straight cutting move at feed rate F" Click="QuickInsert_Click"/>
+                            <Button Content="G02" Style="{StaticResource ChipButton}" Tag="G02 X60 Y10 I10 J0"
+                                    ToolTip="Clockwise circular arc" Click="QuickInsert_Click"/>
+                            <Button Content="G03" Style="{StaticResource ChipButton}" Tag="G03 X50 Y30 I0 J10"
+                                    ToolTip="Counter-clockwise circular arc" Click="QuickInsert_Click"/>
+                            <Button Content="G90" Style="{StaticResource ChipButton}" Tag="G90"
+                                    ToolTip="Absolute coordinates (from 0, 0)" Click="QuickInsert_Click"/>
+                            <Button Content="G91" Style="{StaticResource ChipButton}" Tag="G91"
+                                    ToolTip="Relative coordinates (from current spot)" Click="QuickInsert_Click"/>
+                            <Button Content="M03" Style="{StaticResource ChipButton}" Tag="M03 S1200"
+                                    ToolTip="Start spindle clockwise" Click="QuickInsert_Click"/>
+                            <Button Content="M30" Style="{StaticResource ChipButton}" Tag="M30"
+                                    ToolTip="End program and rewind" Click="QuickInsert_Click"/>
+                        </WrapPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- VERTICAL SPLITTER -->
+            <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch"
+                          Background="#F1F5F9" Cursor="SizeWE"/>
+
+            <!-- RIGHT PANE: GRAPH + EXPLANATION PANEL -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="60*" MinHeight="220"/>
+                    <RowDefinition Height="5"/>
+                    <RowDefinition Height="40*" MinHeight="180"/>
+                </Grid.RowDefinitions>
+
+                <!-- LIVE GRAPH + DRO STATUS STRIP -->
+                <Grid Grid.Row="0" Background="#FFFFFF">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="32"/>
+                    </Grid.RowDefinitions>
+
+                    <controls:ToolpathCanvas x:Name="ToolpathView" Grid.Row="0"/>
+
+                    <!-- Compact Machine Status Strip -->
+                    <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="0,1,0,1" Padding="12,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="X" FontSize="11.5" FontWeight="SemiBold" Foreground="#64748B" Margin="0,0,4,0"/>
+                            <TextBlock x:Name="StatusX" Text="0.00" FontFamily="Cascadia Mono, Consolas, Courier New"
+                                       FontSize="12" Foreground="#0F172A" MinWidth="52" Margin="0,0,12,0"/>
+
+                            <TextBlock Text="Y" FontSize="11.5" FontWeight="SemiBold" Foreground="#64748B" Margin="0,0,4,0"/>
+                            <TextBlock x:Name="StatusY" Text="0.00" FontFamily="Cascadia Mono, Consolas, Courier New"
+                                       FontSize="12" Foreground="#0F172A" MinWidth="52" Margin="0,0,12,0"/>
+
+                            <TextBlock Text="Z" FontSize="11.5" FontWeight="SemiBold" Foreground="#64748B" Margin="0,0,4,0"/>
+                            <TextBlock x:Name="StatusZ" Text="5.00" FontFamily="Cascadia Mono, Consolas, Courier New"
+                                       FontSize="12" Foreground="#0F172A" MinWidth="46" Margin="0,0,6,0"/>
+
+                            <Border x:Name="DepthBadge" Background="#E2E8F0" CornerRadius="3" Padding="6,1" Margin="0,0,14,0">
+                                <TextBlock x:Name="DepthBadgeText" Text="Safe" FontSize="10.5" FontWeight="SemiBold" Foreground="#475569"/>
+                            </Border>
+
+                            <Rectangle Width="1" Height="16" Fill="#CBD5E1" Margin="0,0,14,0"/>
+
+                            <TextBlock x:Name="StatusMode" Text="G90 Absolute" FontSize="11.5" Foreground="#334155" Margin="0,0,14,0"/>
+                            <TextBlock x:Name="StatusUnits" Text="mm" FontSize="11.5" Foreground="#334155" Margin="0,0,14,0"/>
+                            <TextBlock x:Name="StatusFeed" Text="F100 mm/min" FontFamily="Cascadia Mono, Consolas, Courier New"
+                                       FontSize="11.5" Foreground="#334155" Margin="0,0,14,0"/>
+                            <TextBlock x:Name="StatusSpindle" Text="Spindle: Off" FontSize="11.5" Foreground="#64748B"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- HORIZONTAL SPLITTER -->
+                <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch"
+                              Background="#F1F5F9" Cursor="SizeNS"/>
+
+                <!-- EXPLANATION INSPECTOR -->
+                <TabControl x:Name="InspectorTabs" Grid.Row="2" Background="#FFFFFF"
+                            BorderBrush="#E2E8F0" BorderThickness="0" Padding="0">
+
+                    <!-- TAB 1: CURRENT LINE -->
+                    <TabItem Header="Current Line" FontSize="12.5" Padding="12,5">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Background="#FFFFFF" Padding="16,12">
+                            <StackPanel>
+                                <!-- Line header + raw code chip -->
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
+                                    <TextBlock x:Name="CurrentLineLabel" Text="Line 1"
+                                               FontSize="12" FontWeight="SemiBold" Foreground="#0F766E"
+                                               VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <Border Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="1"
+                                            CornerRadius="4" Padding="8,2" Margin="0,0,8,0">
+                                        <TextBlock x:Name="CurrentRawCode" Text=""
+                                                   FontFamily="Cascadia Mono, Consolas, Courier New"
+                                                   FontSize="12.5" Foreground="#0F172A"/>
+                                    </Border>
+                                    <Border x:Name="CategoryChip" Background="#E2E8F0" CornerRadius="3" Padding="7,2">
+                                        <TextBlock x:Name="CategoryChipText" Text="Setup"
+                                                   FontSize="10.5" FontWeight="SemiBold" Foreground="#334155"/>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- Plain English summary -->
+                                <TextBlock x:Name="CurrentSummaryText"
+                                           Text="Click any line in the editor or graph to see what it does."
+                                           FontSize="14.5" FontWeight="Normal" Foreground="#0F172A"
+                                           TextWrapping="Wrap" LineHeight="22" Margin="0,0,0,10"/>
+
+                                <!-- Optional friendly warning banner -->
+                                <Border x:Name="WarningBanner" Visibility="Collapsed"
+                                        Background="#FEF2F2" BorderBrush="#FCA5A5" BorderThickness="1"
+                                        CornerRadius="4" Padding="10,7" Margin="0,0,0,10">
+                                    <TextBlock x:Name="WarningText" FontSize="12.5" Foreground="#991B1B" TextWrapping="Wrap"/>
+                                </Border>
+
+                                <!-- Token breakdown -->
+                                <TextBlock Text="Word-by-word breakdown" FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="#64748B" Margin="0,2,0,6"/>
+
+                                <ItemsControl x:Name="TokenList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="#F1F5F9" BorderThickness="0,0,0,1" Padding="0,5">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="84"/>
+                                                        <ColumnDefinition Width="168"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <Border Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                            Background="{Binding BadgeBg}" BorderBrush="{Binding BadgeBorder}"
+                                                            BorderThickness="1" CornerRadius="3" Padding="6,1">
+                                                        <TextBlock Text="{Binding Token}"
+                                                                   FontFamily="Cascadia Mono, Consolas, Courier New"
+                                                                   FontSize="12" FontWeight="SemiBold"
+                                                                   Foreground="{Binding BadgeFg}"/>
+                                                    </Border>
+
+                                                    <TextBlock Grid.Column="1" Text="{Binding Title}"
+                                                               FontSize="12.5" FontWeight="SemiBold"
+                                                               Foreground="#334155" VerticalAlignment="Top"
+                                                               Margin="4,1,8,0"/>
+
+                                                    <TextBlock Grid.Column="2" Text="{Binding Description}"
+                                                               FontSize="12.5" Foreground="#475569"
+                                                               TextWrapping="Wrap" VerticalAlignment="Top"
+                                                               Margin="0,1,0,0"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+
+                    <!-- TAB 2: ALL LINES -->
+                    <TabItem Header="All Lines" FontSize="12.5" Padding="12,5">
+                        <ListView x:Name="AllLinesList" BorderThickness="0" Background="#FFFFFF"
+                                  SelectionChanged="AllLinesList_SelectionChanged">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="Line" Width="50" DisplayMemberBinding="{Binding LineNumber}"/>
+                                    <GridViewColumn Header="Code" Width="210">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding RawCode}" MaxWidth="194"
+                                                           FontFamily="Cascadia Mono, Consolas, Courier New"
+                                                           FontSize="12" Foreground="#0F172A"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding RawCode}"/>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Header="What It Does" Width="480">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Summary}" MaxWidth="464"
+                                                           FontSize="12.5"
+                                                           Foreground="{Binding SummaryBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Summary}"/>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                    </TabItem>
+
+                    <!-- TAB 3: CODE GLOSSARY -->
+                    <TabItem Header="Code Glossary" FontSize="12.5" Padding="12,5">
+                        <Grid Background="#FFFFFF">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="12,8,12,6">
+                                <TextBlock Text="Search:" FontSize="12" Foreground="#475569"
+                                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock DockPanel.Dock="Right" Text="Double-click a row to insert its example"
+                                           FontSize="11.5" Foreground="#64748B" VerticalAlignment="Center"
+                                           Margin="12,0,0,0"/>
+                                <TextBox x:Name="GlossaryFilterBox" Height="26" FontSize="12.5"
+                                         Padding="6,2" VerticalContentAlignment="Center"
+                                         TextChanged="GlossaryFilterBox_TextChanged"/>
+                            </DockPanel>
+
+                            <ListView x:Name="GlossaryList" Grid.Row="1" BorderThickness="0,1,0,0"
+                                      BorderBrush="#E2E8F0" Background="#FFFFFF"
+                                      MouseDoubleClick="GlossaryList_MouseDoubleClick">
+                                <ListView.View>
+                                    <GridView>
+                                        <GridViewColumn Header="Code" Width="68">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Code}"
+                                                               FontFamily="Cascadia Mono, Consolas, Courier New"
+                                                               FontWeight="SemiBold" FontSize="12" Foreground="#2563EB"/>
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+                                        <GridViewColumn Header="Group" Width="76" DisplayMemberBinding="{Binding Category}"/>
+                                        <GridViewColumn Header="Meaning" Width="136" DisplayMemberBinding="{Binding Name}"/>
+                                        <GridViewColumn Header="Explanation" Width="300" DisplayMemberBinding="{Binding Explanation}"/>
+                                        <GridViewColumn Header="Example" Width="165">
+                                            <GridViewColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Example}"
+                                                               FontFamily="Cascadia Mono, Consolas, Courier New"
+                                                               FontSize="11.5" Foreground="#475569"/>
+                                                </DataTemplate>
+                                            </GridViewColumn.CellTemplate>
+                                        </GridViewColumn>
+                                    </GridView>
+                                </ListView.View>
+                            </ListView>
+                        </Grid>
+                    </TabItem>
+                </TabControl>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
