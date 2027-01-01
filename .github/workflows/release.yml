@@ -1,0 +1,101 @@
+name: Build and Release Windows Executables
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run unit tests
+        shell: pwsh
+        run: dotnet run --project tests/GCodeStudyLab.Tests/GCodeStudyLab.Tests.csproj
+
+      - name: Publish lightweight single-file EXE
+        shell: pwsh
+        run: |
+          dotnet publish src/GCodeStudyLab/GCodeStudyLab.csproj -c Release -r win-x64 `
+            --self-contained false `
+            -p:PublishSingleFile=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -o publish
+
+      - name: Publish standalone single-file EXE
+        shell: pwsh
+        run: |
+          dotnet publish src/GCodeStudyLab/GCodeStudyLab.csproj -c Release -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -o release/standalone
+
+      - name: Prepare release assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Copy-Item -Force "release/standalone/G-Code Study Lab.exe" "release/G-Code-Study-Lab-Standalone-win-x64.exe"
+          Copy-Item -Force "publish/G-Code Study Lab.exe" "release/G-Code-Study-Lab-Lightweight-win-x64.exe"
+          Get-Item "release/G-Code-Study-Lab-*.exe" | Select-Object Name, Length
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "${{ inputs.tag }}" }
+          $notesFile = Join-Path $env:RUNNER_TEMP "release-notes.md"
+          $notes = @'
+          First public release of **G-Code Study Lab** (Windows 10/11 64-bit).
+
+          ### Highlights
+          - Live 2D toolpath drawing on every keystroke (`G00`, `G01`, `G02`, `G03`, `G81`, `G83`, `G90`/`G91`, `G20`/`G21`)
+          - Plain-English line-by-line and word-by-word explanations plus searchable Code Glossary
+          - 5 built-in study lessons and line-by-line playback animation
+          - Smart multi-line paste formatting (automatically splits flattened single-line G-code and normalizes clipboard line breaks)
+
+          ### Direct Download
+          - **Recommended (No Prerequisites):** `G-Code-Study-Lab-Standalone-win-x64.exe` — self-contained single file, double-click and run on any Windows 10/11 64-bit PC.
+          - **Lightweight:** `G-Code-Study-Lab-Lightweight-win-x64.exe` — smaller download (~350 KB) if .NET 10 Desktop Runtime is already installed.
+          '@
+          Set-Content -Path $notesFile -Value $notes -Encoding utf8
+
+          $exists = $false
+          try {
+            gh release view $tag | Out-Null
+            if ($LASTEXITCODE -eq 0) { $exists = $true }
+          } catch {}
+
+          if ($exists) {
+            gh release upload $tag --clobber `
+              "release/G-Code-Study-Lab-Standalone-win-x64.exe" `
+              "release/G-Code-Study-Lab-Lightweight-win-x64.exe"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            gh release edit $tag --draft=false --latest --title "G-Code Study Lab $tag" --notes-file $notesFile
+          } else {
+            gh release create $tag --latest --title "G-Code Study Lab $tag" --notes-file $notesFile `
+              "release/G-Code-Study-Lab-Standalone-win-x64.exe" `
+              "release/G-Code-Study-Lab-Lightweight-win-x64.exe"
+          }

@@ -7,7 +7,7 @@ Built for learning and classroom study rather than machine control.
 ## Download (Windows 10/11 64-bit)
 
 - **[Standalone EXE (no setup or .NET install required)](https://github.com/Bassam-yehia/gcode-study-lab/releases/latest/download/G-Code-Study-Lab-Standalone-win-x64.exe)** — Download and double-click to run on any 64-bit Windows PC.
-- **[Lightweight EXE (requires .NET 10 Desktop Runtime)](https://github.com/Bassam-yehia/gcode-study-lab/releases/latest/download/G-Code-Study-Lab-Lightweight-win-x64.exe)** — Smaller download (~338 KB) if you already have .NET 10 installed.
+- **[Lightweight EXE (requires .NET 10 Desktop Runtime)](https://github.com/Bassam-yehia/gcode-study-lab/releases/latest/download/G-Code-Study-Lab-Lightweight-win-x64.exe)** — Smaller download (~350 KB) if you already have .NET 10 installed.
 
 All releases: [Releases Page](https://github.com/Bassam-yehia/gcode-study-lab/releases)
 
@@ -29,6 +29,7 @@ All releases: [Releases Page](https://github.com/Bassam-yehia/gcode-study-lab/re
   5. Drill Pattern (`G81`)
 - **Step & play animation:** Step line-by-line (`Prev` / `Next` or `Alt+Up` / `Alt+Down`) or animate the toolpath continuously with `Play` at `0.5x`, `1x`, or `2x` speed.
 - **Quick Insert chips:** One-click starter snippets for `G00`, `G01`, `G02`, `G03`, `G90`, `G91`, `M03`, and `M30`.
+- **Smart multi-line paste:** Automatically preserves line breaks and splits flattened single-line G-code into clean lines when pasted from websites, PDFs, or chat.
 - **File support:** Open and save `.nc`, `.gcode`, `.ngc`, `.tap`, and `.txt` files.
 
 ## Project Structure
@@ -49,6 +50,7 @@ gcode-study-lab/
 │       ├── Engine/
 │       │   ├── GCodeDictionary.cs
 │       │   ├── GCodeParser.cs
+│       │   ├── GCodeTextFormatter.cs
 │       │   └── StudyExamples.cs
 │       ├── Models/
 │       │   └── GCodeModels.cs
@@ -64,7 +66,7 @@ gcode-study-lab/
 Requires Windows with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```powershell
-# Run parser unit tests (12 tests, zero external NuGet packages)
+# Run parser unit tests (19 tests, zero external NuGet packages)
 dotnet run --project tests\GCodeStudyLab.Tests\GCodeStudyLab.Tests.csproj
 
 # Run the desktop app
