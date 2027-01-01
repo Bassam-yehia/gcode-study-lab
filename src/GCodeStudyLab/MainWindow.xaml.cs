@@ -61,6 +61,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        DataObject.AddPastingHandler(CodeEditor, CodeEditor_Pasting);
+
         Gutter.Attach(CodeEditor);
         Gutter.LineClicked += line =>
         {
@@ -114,11 +116,40 @@ public partial class MainWindow : Window
     private void LoadCode(string code, bool fitView)
     {
         _suppressEditorEvents = true;
-        CodeEditor.Text = code.TrimEnd();
+        CodeEditor.Text = GCodeTextFormatter.NormalizeLineEndings(code).TrimEnd();
         _suppressEditorEvents = false;
 
         Reparse(autoFit: fitView);
         MoveCaretToLine(0, focusEditor: false);
+    }
+
+    private void CodeEditor_Pasting(object sender, DataObjectPastingEventArgs e)
+    {
+        string? plainText = null;
+        if (e.DataObject.GetDataPresent(DataFormats.UnicodeText))
+            plainText = e.DataObject.GetData(DataFormats.UnicodeText) as string;
+        else if (e.DataObject.GetDataPresent(DataFormats.Text))
+            plainText = e.DataObject.GetData(DataFormats.Text) as string;
+
+        string? htmlData = e.DataObject.GetDataPresent(DataFormats.Html)
+            ? e.DataObject.GetData(DataFormats.Html) as string
+            : null;
+
+        if (plainText is null && htmlData is null)
+            return;
+
+        string chosen = GCodeTextFormatter.ChooseBestClipboardText(plainText, htmlData);
+        string formatted = GCodeTextFormatter.FormatForEditor(chosen);
+
+        e.CancelCommand();
+        e.Handled = true;
+
+        using (CodeEditor.DeclareChangeBlock())
+        {
+            int insertStart = CodeEditor.SelectionStart;
+            CodeEditor.SelectedText = formatted;
+            CodeEditor.Select(insertStart + formatted.Length, 0);
+        }
     }
 
     private void CodeEditor_TextChanged(object sender, TextChangedEventArgs e)
@@ -467,7 +498,7 @@ public partial class MainWindow : Window
                 string content = File.ReadAllText(dlg.FileName);
                 StopPlayback();
                 LessonCombo.SelectedIndex = -1;
-                LoadCode(content, fitView: true);
+                LoadCode(GCodeTextFormatter.FormatForEditor(content), fitView: true);
             }
             catch (Exception ex)
             {

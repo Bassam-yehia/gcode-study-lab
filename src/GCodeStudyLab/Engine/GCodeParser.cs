@@ -16,7 +16,15 @@ public sealed class GCodeParser
     public ParseResult Parse(string? sourceText)
     {
         string text = sourceText ?? string.Empty;
-        string[] rawLines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        string[] rawLines = text
+            .Replace("\r\n", "\n")
+            .Replace('\r', '\n')
+            .Replace('\u2028', '\n')
+            .Replace('\u2029', '\n')
+            .Replace('\u0085', '\n')
+            .Replace('\v', '\n')
+            .Replace('\f', '\n')
+            .Split('\n');
 
         var parsedLines = new List<ParsedLine>(rawLines.Length);
         var allSegments = new List<ToolpathSegment>();

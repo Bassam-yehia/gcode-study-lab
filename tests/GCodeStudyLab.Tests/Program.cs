@@ -152,5 +152,127 @@ Test("All 5 built-in study lessons parse cleanly with zero warnings", () =>
     }
 });
 
+Test("NormalizeLineEndings handles LF, CR, CRLF, Unicode separators, and NBSP", () =>
+{
+    string input = "G21\nG90\rG00\u00A0X10\r\nG01 X20\u2028G01 Y10\u2029M05\u0085M30";
+    string actual = GCodeTextFormatter.NormalizeLineEndings(input);
+    string expected = "G21\r\nG90\r\nG00 X10\r\nG01 X20\r\nG01 Y10\r\nM05\r\nM30";
+    AssertTrue(actual == expected, $"Unexpected normalized output: {actual.Replace("\r", "\\r").Replace("\n", "\\n")}");
+});
+
+Test("ChooseBestClipboardText recovers multi-line G-code from HTML and rejects mismatched HTML", () =>
+{
+    string plain = "G21 G90 ; setup G00 X10 Y10 G01 X50 Y10";
+    string matchingHtml = "Version:0.9\r\n<!--StartFragment--><pre>G21 G90 ; setup<br>G00 X10 Y10<br>G01 X50 Y10</pre><!--EndFragment-->";
+    string recovered = GCodeTextFormatter.ChooseBestClipboardText(plain, matchingHtml);
+    AssertTrue(recovered.Contains('\n'), "Should recover newlines from matching HTML fragment");
+    AssertTrue(recovered.Split('\n').Length == 3, $"Expected 3 lines, got {recovered.Split('\n').Length}");
+
+    string mismatchedHtml = "<!--StartFragment--><div>G21 G90<br>M30</div><!--EndFragment-->";
+    string rejected = GCodeTextFormatter.ChooseBestClipboardText(plain, mismatchedHtml);
+    AssertTrue(rejected == plain, "Should reject mismatched HTML and keep plain text");
+});
+
+Test("FormatForEditor splits flattened N-numbered G-code cleanly", () =>
+{
+    string input = "N10 G21 G90 N20 G00 X10 Y10 N30 G01 X50 Y10 F300 N40 M30";
+    string[] lines = GCodeTextFormatter.FormatForEditor(input).Split("\r\n");
+    AssertTrue(lines.Length == 4, $"Expected 4 lines, got {lines.Length}: {string.Join(" | ", lines)}");
+    AssertTrue(lines[0] == "N10 G21 G90", $"Line 0 mismatch: {lines[0]}");
+    AssertTrue(lines[1] == "N20 G00 X10 Y10", $"Line 1 mismatch: {lines[1]}");
+    AssertTrue(lines[2] == "N30 G01 X50 Y10 F300", $"Line 2 mismatch: {lines[2]}");
+    AssertTrue(lines[3] == "N40 M30", $"Line 3 mismatch: {lines[3]}");
+});
+
+Test("FormatForEditor splits unnumbered flattened and compact no-space G-code", () =>
+{
+    string input = "% O1001 (Square) G21 G90 G17 M03 S1200 G00 Z5 G00 X10 Y10 G01 Z-2 F150 G01 X60 Y10 F300 M30 %";
+    string[] lines = GCodeTextFormatter.FormatForEditor(input).Split("\r\n");
+    AssertTrue(lines[0] == "%", $"Expected opening %, got: {lines[0]}");
+    AssertTrue(lines[1] == "O1001 (Square)", $"Expected program header, got: {lines[1]}");
+    AssertTrue(lines[2] == "G21 G90 G17", $"Expected setup line, got: {lines[2]}");
+    AssertTrue(lines[3] == "M03 S1200", $"Expected spindle line, got: {lines[3]}");
+    AssertTrue(lines[^2] == "M30", $"Expected M30, got: {lines[^2]}");
+    AssertTrue(lines[^1] == "%", $"Expected closing %, got: {lines[^1]}");
+
+    string compact = "G00X10Y10G01X50Y10F300M30";
+    string[] compactLines = GCodeTextFormatter.FormatForEditor(compact).Split("\r\n");
+    AssertTrue(compactLines.Length == 3, $"Expected 3 compact lines, got {compactLines.Length}: {string.Join(" | ", compactLines)}");
+    AssertTrue(compactLines[0] == "G00X10Y10", $"Compact line 0 mismatch: {compactLines[0]}");
+    AssertTrue(compactLines[1] == "G01X50Y10F300", $"Compact line 1 mismatch: {compactLines[1]}");
+    AssertTrue(compactLines[2] == "M30", $"Compact line 2 mismatch: {compactLines[2]}");
+});
+
+Test("FormatForEditor splits flattened modal continuation and drill pattern", () =>
+{
+    string modal = "G21 G90 G00 X10 Y10 G01 X50 Y10 F300 X50 Y40 X10 Y40 X10 Y10 M30";
+    string[] modalLines = GCodeTextFormatter.FormatForEditor(modal).Split("\r\n");
+    AssertTrue(modalLines.Length == 7, $"Expected 7 modal lines, got {modalLines.Length}: {string.Join(" | ", modalLines)}");
+    AssertTrue(modalLines[2] == "G01 X50 Y10 F300", $"Modal line 2 mismatch: {modalLines[2]}");
+    AssertTrue(modalLines[3] == "X50 Y40", $"Modal line 3 mismatch: {modalLines[3]}");
+    AssertTrue(modalLines[4] == "X10 Y40", $"Modal line 4 mismatch: {modalLines[4]}");
+    AssertTrue(modalLines[5] == "X10 Y10", $"Modal line 5 mismatch: {modalLines[5]}");
+    AssertTrue(modalLines[6] == "M30", $"Modal line 6 mismatch: {modalLines[6]}");
+
+    string drill = "G81 X10 Y10 Z-8 R2 F120 X60 Y10 X60 Y50 G80";
+    string[] drillLines = GCodeTextFormatter.FormatForEditor(drill).Split("\r\n");
+    AssertTrue(drillLines.Length == 4, $"Expected 4 drill lines, got {drillLines.Length}: {string.Join(" | ", drillLines)}");
+    AssertTrue(drillLines[0] == "G81 X10 Y10 Z-8 R2 F120", $"Drill line 0 mismatch: {drillLines[0]}");
+    AssertTrue(drillLines[1] == "X60 Y10", $"Drill line 1 mismatch: {drillLines[1]}");
+    AssertTrue(drillLines[2] == "X60 Y50", $"Drill line 2 mismatch: {drillLines[2]}");
+    AssertTrue(drillLines[3] == "G80", $"Drill line 3 mismatch: {drillLines[3]}");
+});
+
+Test("FormatForEditor preserves valid single-line blocks and comments", () =>
+{
+    string[] singleLines =
+    [
+        "G90 G00 X10 Y10",
+        "T01 M06",
+        "M03 S1200",
+        "(G00 X10 G01 X50)",
+        "G01 X50 Y10 ; G00 X0 Y0"
+    ];
+
+    foreach (string line in singleLines)
+    {
+        string formatted = GCodeTextFormatter.FormatForEditor(line);
+        AssertTrue(formatted == line, $"Valid single line was modified: '{line}' -> '{formatted}'");
+    }
+});
+
+Test("Round-trip: all 5 flattened lessons re-split and parse identically", () =>
+{
+    foreach (var lesson in StudyExamples.All)
+    {
+        var originalLinesNoSemi = lesson.Code
+            .Replace("\r\n", "\n")
+            .Split('\n')
+            .Select(l =>
+            {
+                int semi = l.IndexOf(';');
+                return (semi >= 0 ? l[..semi] : l).Trim();
+            })
+            .Where(l => l.Length > 0)
+            .ToArray();
+
+        var expected = parser.Parse(string.Join("\n", originalLinesNoSemi));
+        string flattened = string.Join(" ", originalLinesNoSemi);
+        string reformatted = GCodeTextFormatter.FormatForEditor(flattened);
+        var actual = parser.Parse(reformatted);
+
+        AssertTrue(actual.Lines.Count > 1, $"{lesson.Name} should split back into multiple lines");
+        foreach (var line in actual.Lines)
+        {
+            AssertTrue(line.WarningMessage is null, $"{lesson.Name} reformatted line {line.LineNumber} warning: {line.WarningMessage}");
+        }
+        AssertTrue(actual.Segments.Count == expected.Segments.Count,
+            $"{lesson.Name} segment count mismatch: expected {expected.Segments.Count}, got {actual.Segments.Count}");
+        AssertNear(actual.FinalState.X, expected.FinalState.X, 0.001, $"{lesson.Name} final X");
+        AssertNear(actual.FinalState.Y, expected.FinalState.Y, 0.001, $"{lesson.Name} final Y");
+        AssertNear(actual.FinalState.Z, expected.FinalState.Z, 0.001, $"{lesson.Name} final Z");
+    }
+});
+
 Console.WriteLine($"\nResult: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
